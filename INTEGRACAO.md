@@ -39,6 +39,7 @@ Chat:
 ```text
 POST /chat
 Content-Type: application/json
+X-Agent-Key: <chave de serviço compartilhada com o backend C#>
 ```
 
 Corpo:
@@ -81,20 +82,22 @@ GEMINI_MODEL_ID=gemini-3.1-flash-lite
 GEMINI_MAX_OUTPUT_TOKENS=256
 GEMINI_TEMPERATURE=0.2
 
-DATABASE_URL=postgresql://usuario:senha@localhost:5432/confeitaria
+DATABASE_URL=postgresql://usuario:senha@localhost:5432/confeitaria_dev
 DATABASE_SCHEMA=public
 
 EMBEDDING_MODEL_ID=sentence-transformers/all-MiniLM-L6-v2
 CHROMA_PERSIST_DIR=./chroma_db
 HF_LOCAL_FILES_ONLY=false
 
-CORS_ORIGINS=http://localhost:3000
+CORS_ORIGINS=
 AGENT_API_URL=http://localhost:8000
+AGENT_API_KEY=
 ```
 
-Use `CORS_ORIGINS` somente quando o navegador chamar o agente diretamente.
-Se o frontend chama o backend C#, o C# faz a chamada ao agente no servidor e
-não é necessário liberar CORS para o agente.
+Gere uma chave com `python -c "import secrets; print(secrets.token_urlsafe(32))"`
+e armazene-a no `.env` local e nos segredos do backend C#. Configure a mesma
+`AGENT_API_KEY` nos dois serviços; ela não deve ser enviada pelo frontend.
+Como o navegador chama o backend C#, mantenha `CORS_ORIGINS` vazio.
 
 Inicie:
 
@@ -108,8 +111,11 @@ Teste:
 Invoke-RestMethod http://localhost:8000/health
 
 $body = @{ message = "Quais são as receitas disponíveis?" } | ConvertTo-Json
+$agentKey = (Select-String '^AGENT_API_KEY=' .env).Line.Substring('AGENT_API_KEY='.Length)
 Invoke-RestMethod http://localhost:8000/chat `
-  -Method Post -ContentType "application/json" -Body $body
+  -Method Post -ContentType "application/json" `
+  -Headers @{ "X-Agent-Key" = $agentKey } -Body $body
+Remove-Variable agentKey
 ```
 
 ## Onde hospedar cada parte
@@ -164,11 +170,12 @@ Configure estas variáveis no ambiente do Render:
 | `GEMINI_TEMPERATURE` | `0.2` |
 | `DATABASE_URL` | URL do Neon, com `sslmode=require` |
 | `DATABASE_SCHEMA` | Schema do sistema, normalmente `public` |
+| `AGENT_API_KEY` | Segredo aleatório compartilhado somente com o backend C# |
 | `EMBEDDING_MODEL_ID` | `sentence-transformers/all-MiniLM-L6-v2` |
 | `CHROMA_PERSIST_DIR` | `/var/data/chroma_db` |
 | `HF_LOCAL_FILES_ONLY` | `false` |
 | `HUGGINGFACEHUB_API_TOKEN` | Opcional; use somente se o embedding exigir autenticação |
-| `CORS_ORIGINS` | Domínio do Vercel, somente para acesso direto |
+| `CORS_ORIGINS` | Vazio; o backend C# chama o agente servidor-a-servidor |
 
 Exemplo de URL Neon:
 
@@ -223,6 +230,7 @@ Exemplo mínimo:
 
 ```csharp
 httpClient.Timeout = TimeSpan.FromSeconds(180);
+httpClient.DefaultRequestHeaders.Add("X-Agent-Key", agentApiKey);
 
 var response = await httpClient.PostAsJsonAsync(
     $"{agentUrl}/chat",
@@ -235,6 +243,8 @@ var result = await response.Content.ReadFromJsonAsync<AgentResponse>();
 
 Defina `AgentResponse` com `Response`, `ToolUsed` e `Error`.
 Trate `503` como indisponibilidade temporária do Gemini ou do banco.
+Trate `401` como chave ausente/inválida e `503` com detalhe
+`AGENT_API_KEY não configurada.` como configuração ausente no Reche-IA.
 
 Use `AGENT_URL` apenas no backend C#. Não coloque a URL ou a chave Gemini em
 variáveis públicas do frontend Vercel.
@@ -245,42 +255,42 @@ Para o frontend Vercel:
 Vercel -> backend C# Render -> agente Python Render
 ```
 
-Se o frontend chama o agente diretamente, configure:
-
-```text
-CORS_ORIGINS=https://seu-front.vercel.app
-```
-
-Para vários domínios, separe por vírgula:
-
-```text
-CORS_ORIGINS=https://app.vercel.app,https://preview.vercel.app
-```
-
-Use origens exatas, sem barra final.
+Não conecte o navegador diretamente ao agente: isso exporia a chave
+`X-Agent-Key`. Mantenha CORS do agente vazio e use o backend C# como
+intermediário.
 
 ## Conectar o banco Neon
 
-O agente usa `DATABASE_URL` para executar consultas somente leitura.
+O agente usa `DATABASE_URL` para consultas somente leitura no schema `public`.
+A configuração local foi alinhada ao database `confeitaria_dev` indicado pelo
+backend C#. Não houve conexão ou consulta ao PostgreSQL.
 
-As ferramentas atuais esperam estas tabelas e colunas:
+Entidades de negócio mapeadas no EF Core e consultáveis:
 
-| Tabela | Colunas mínimas |
+| Tabela | Conteúdo |
 | --- | --- |
-| `pedidos` | `id`, `cliente_id`, `status`, `data_pedido`, `valor_total` |
-| `estoque` | `produto_id`, `quantidade`, `unidade`, `atualizado_em` |
-| `clientes` | `id`, `nome`, `telefone`, `email`, `ativo` |
-| `itens_pedido` | `produto_id`, `data_pedido`, `quantidade` |
-| `orcamentos` | `id`, `cliente_id`, `status`, `data_orcamento`, `valor_total` |
+| `insumos`, `registros_compra` | Insumos e compras registradas |
+| `componentes`, `receitas_completas`, `itens_receita` | Receitas e composição |
+| `produtos`, `produto_componentes`, `itens_extras_produto` | Produtos e composição |
+| `precificacoes`, `historico_precificacao_produtos` | Preços atuais e histórico |
+| `clientes_orcamento` | Vínculo entre cliente e usuário |
+| `orcamentos`, `itens_orcamento` | Orçamentos e itens |
+| `pedidos` | Status e observações de produção ligados a orçamento |
 
-Além dessas ferramentas fixas, o agente pode usar `listar_entidades` e
-`consultar_dados` para descobrir e consultar tabelas reais do schema. Isso
-permite acesso a receitas, compras, insumos, produção e documentação armazenada
-no PostgreSQL sem criar uma consulta SQL livre.
+Tabelas Identity, tokens, endereços e códigos de verificação não são listadas
+nem aceitas pela consulta genérica. A busca de cliente faz um join pontual com
+`AspNetUsers` e seleciona somente nome, apelido, e-mail e telefone; não acessa
+hashes, tokens ou outras colunas de autenticação.
 
-Se o banco real tiver nomes diferentes, ajuste `src/tools.py` e documente a
-mudança em `ARQUITETURA.md`. Não altere os nomes de tabelas no C# ou no banco
-sem validar todas as consultas.
+O schema não contém saldo/movimentação de estoque nem recebimentos. Compras
+registradas não representam saldo atual. A ferramenta de faturamento soma
+valores de pedidos marcados como entregues, o que não comprova recebimento
+financeiro. A previsão usa itens de orçamentos aprovados e é uma estimativa.
+
+`listar_entidades` e `consultar_dados` operam somente sobre uma lista explícita
+de tabelas de negócio, com filtros parametrizados e limite de 200 linhas. Cada
+consulta também inicia em transação PostgreSQL `READ ONLY`. Recomenda-se usar
+uma credencial de banco que tenha apenas privilégio `SELECT`.
 
 ## Conectar documentos ao RAG
 
@@ -302,11 +312,12 @@ aponte `CHROMA_PERSIST_DIR` para esse disco.
 
 - Mantenha `GEMINI_KEY` somente no ambiente do Render.
 - Mantenha `DATABASE_URL` somente no ambiente do Render.
+- Configure `AGENT_API_KEY` no Reche-IA e no C#; nunca no navegador.
 - Não exponha a chave Gemini no frontend Vercel.
 - Use HTTPS nas URLs de produção.
 - O backend C# deve validar usuário e autorização antes de chamar o agente.
-- O agente atual não possui autenticação própria; o C# deve ser o intermediário
-  confiável.
+- O `/chat` exige `X-Agent-Key`; mantenha o C# como intermediário confiável,
+  validando a autorização do usuário antes de chamar o agente.
 - Não registre valores completos de credenciais ou dados pessoais.
 
 ## Checklist antes de publicar
@@ -317,7 +328,7 @@ aponte `CHROMA_PERSIST_DIR` para esse disco.
 4. `DATABASE_URL` aponta para o Neon e `sslmode=require`.
 5. Todas as tabelas esperadas existem no Neon.
 6. `GEMINI_KEY` está configurada no Render.
-7. O domínio do Vercel está em `CORS_ORIGINS`, se houver acesso direto.
+7. O backend C# envia o cabeçalho `X-Agent-Key` sem expor o segredo ao browser.
 8. A primeira pergunta de teste retorna uma resposta do Gemini.
 9. Uma pergunta sobre receitas retorna conteúdo do RAG.
 10. Uma pergunta de banco retorna dados reais do Neon.

@@ -12,3 +12,12 @@ def test_health_nao_requer_banco() -> None:
 
     assert response.status_code == 200
     assert response.json()["status"] == "ok"
+
+
+def test_chat_exige_chave_servico() -> None:
+    app = create_app(Settings(database_url=None, agent_api_key="service-secret"))
+    client = TestClient(app)
+
+    response = client.post("/chat", json={"message": "teste"})
+
+    assert response.status_code == 401

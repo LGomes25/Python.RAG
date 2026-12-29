@@ -15,20 +15,20 @@ credenciais e recursos locais disponíveis.
 
 | Arquivo | Cenário |
 | --- | --- |
-| `tests/test_tools.py` | Parametrização de pedidos e erro de ferramenta |
+| `tests/test_tools.py` | Consultas parametrizadas, aliases, allowlist e indisponibilidade de estoque |
 | `tests/test_agent.py` | Resposta direta sem chamada de ferramenta |
-| `tests/test_main.py` | Health sem banco ou modelo |
-| `tests/test_tools.py` | Consultas fixas, descoberta e filtros genéricos |
-| `tests/test_config.py` | `.env`, Gemini e `DATABASE_SCHEMA` |
-| `tests/test_llm.py` | Geração Gemini, configuração e JSON do roteador |
+| `tests/test_main.py` | Health sem banco ou modelo e autenticação de `/chat` |
+| `tests/test_database.py` | Transação PostgreSQL em modo somente leitura |
 | `tests/test_config.py` | Carregamento de `.env` e configuração Gemini |
+| `tests/test_llm.py` | Geração Gemini, configuração e JSON do roteador |
 
 ## Critérios de aceite da Fase 1
 
 - API inicia com `GET /health`.
 - `/chat` valida mensagem vazia pelo schema.
 - O grafo possui etapas de recuperação, roteamento, ferramenta e resposta.
-- Consultas SQL são somente leitura e usam parâmetros.
+- Consultas SQL usam parâmetros e transação `READ ONLY`.
+- `/chat` rejeita chamadas sem a chave de serviço configurada.
 - O RAG indexa `.txt` e `.md` e retorna contexto vazio quando a coleção está vazia.
 - A interface Streamlit chama `POST /chat`.
 - A documentação contém configuração, arquitetura e execução.

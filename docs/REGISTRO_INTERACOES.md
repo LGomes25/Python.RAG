@@ -3,6 +3,30 @@
 Cada interação que altera o projeto deve adicionar uma entrada, na ordem mais
 recente primeiro. Não registrar tokens, senhas ou dados pessoais.
 
+## 2026-12-29T14:29:58-03:00
+
+- **Objetivo:** alinhar as consultas do Reche-IA ao schema real do ConfeitarIA,
+  proteger o endpoint e documentar os limites dos dados disponíveis.
+- **Arquivos alterados:** `.env` local (ignorado pelo Git, valores não
+  registrados), `.env.example`, `src/config.py`, `src/database.py`,
+  `src/main.py`, `src/prompts.py`, `src/streamlit_app.py`, `src/tools.py`,
+  `tests/test_database.py`, `tests/test_main.py`, `tests/test_tools.py`,
+  `README.md`, `ARQUITETURA.md`, `INTEGRACAO.md`, `TESTES.md` e este registro.
+- **Decisões:** consultas e aliases alinhados às tabelas EF Core de negócio;
+  descoberta genérica limitada a allowlist sem tabelas Identity; mapeadas as
+  relações pedido-orçamento e cliente-usuário; adicionado `X-Agent-Key` para
+  comunicação C# -> agente; cada operação PostgreSQL passa a usar transação
+  `READ ONLY`. Estoque e recebimentos foram marcados como indisponíveis no
+  schema; compras e pedidos não serão tratados como saldo ou recebimentos.
+- **Validações:** 16 testes passaram; `compileall` e `git diff --check`
+  passaram. A chave local foi gerada e gravada no `.env` sem exibi-la. Nenhuma
+  conexão ou consulta PostgreSQL foi tentada.
+- **Pendências/riscos:** reiniciar a API local para carregar a chave nova;
+  configurar uma chave secreta correspondente no backend C# e no Render; o C#
+  deve validar o perfil autorizado antes de chamar o agente. Validar as
+  consultas contra PostgreSQL quando o usuário autorizar/disponibilizar o
+  ambiente. Nenhum arquivo do repositório ConfeitarIA foi alterado.
+
 ## 2026-12-28T17:36:01-03:00
 
 - **Objetivo:** adaptar o agente para consultar dados reais do PostgreSQL.

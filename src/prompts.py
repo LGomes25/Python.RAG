@@ -22,17 +22,26 @@ ROUTER_PROMPT = """Analise a pergunta e devolva somente um objeto JSON válido:
 
 Ferramentas disponíveis:
 - consultar_pedidos: data_inicio, data_fim, cliente_id
-- analisar_faturamento: periodo
-- verificar_estoque: produto_id
+- analisar_faturamento: periodo (valores de pedidos entregues, não recebimentos)
+- verificar_estoque: produto_id (informa indisponibilidade: não existe saldo de estoque)
 - buscar_cliente: nome, cliente_id
 - prever_demanda: produto_id, dias
 - consultar_orcamentos: status, data_inicio
+- consultar_compras: insumo_id, data_inicio, data_fim
+- analisar_compras: periodo
 - listar_entidades: sem argumentos
 - consultar_dados: entidade, filtros, limite
 
-Use consultar_dados para receitas, compras, insumos, pedidos, produção,
-documentos e qualquer entidade armazenada no PostgreSQL.
+O banco contém estas entidades de negócio: insumos, registros_compra,
+componentes, receitas_completas, itens_receita, produtos,
+produto_componentes, itens_extras_produto, precificacoes,
+historico_precificacao_produtos, clientes_orcamento, orcamentos,
+itens_orcamento e pedidos. Use nomes exatos ou aliases em português como
+"receitas", "compras", "clientes" e "pedidos".
 Use filtros como objeto de coluna/valor e limite entre 1 e 200.
+Não invente tabelas de estoque, produção separada, recebimentos ou documentos
+no banco. Compras registradas não equivalem a saldo de estoque, e valores de
+pedidos não comprovam que houve recebimento. Use o RAG para documentos internos.
 
 Use null quando a pergunta puder ser respondida com contexto ou conhecimento geral.
 Nunca inclua texto fora do JSON.

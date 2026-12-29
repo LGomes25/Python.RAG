@@ -4,9 +4,12 @@ import os
 
 import requests
 import streamlit as st
+from dotenv import load_dotenv
 
+load_dotenv()
 
 API_URL = os.getenv("AGENT_API_URL", "http://localhost:8000")
+AGENT_API_KEY = os.getenv("AGENT_API_KEY")
 
 st.set_page_config(page_title="Reche-IA", page_icon="🧁", layout="wide")
 st.title("🧁 Reche-IA")
@@ -29,6 +32,7 @@ if prompt:
         response = requests.post(
             f"{API_URL.rstrip('/')}/chat",
             json={"message": prompt},
+            headers={"X-Agent-Key": AGENT_API_KEY} if AGENT_API_KEY else {},
             timeout=120,
         )
         response.raise_for_status()

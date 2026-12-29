@@ -21,6 +21,7 @@ class Settings:
     api_port: int = 8000
     cors_origins: tuple[str, ...] = ()
     agent_api_url: str = "http://localhost:8000"
+    agent_api_key: str | None = None
     huggingface_token: str | None = None
     hf_local_files_only: bool = False
 
@@ -58,6 +59,7 @@ class Settings:
             api_port=int(os.getenv("API_PORT", "8000")),
             cors_origins=cors_origins,
             agent_api_url=os.getenv("AGENT_API_URL", "http://localhost:8000"),
+            agent_api_key=os.getenv("AGENT_API_KEY"),
             huggingface_token=os.getenv("HUGGINGFACEHUB_API_TOKEN"),
             hf_local_files_only=hf_local_files_only,
         )

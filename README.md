@@ -80,6 +80,7 @@ Variáveis principais:
 - `EMBEDDING_MODEL_ID`: modelo de embeddings.
 - `CORS_ORIGINS`: origens separadas por vírgula.
 - `AGENT_API_URL`: URL usada pelo Streamlit.
+- `AGENT_API_KEY`: chave de serviço enviada pelo Streamlit e exigida em `POST /chat`.
 - `HF_LOCAL_FILES_ONLY`: usa somente embeddings em cache; habilite após o
   primeiro download para evitar chamadas ao Hugging Face.
 
@@ -111,6 +112,9 @@ docker run --env-file .env -p 8000:8000 reche-ia
 Retorna status e identificador do modelo. Não acessa banco.
 
 `POST /chat`
+
+Exige o cabeçalho `X-Agent-Key`, configurado somente no serviço Python e no
+backend C# (nunca no frontend).
 
 ```json
 {

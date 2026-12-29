@@ -38,11 +38,13 @@ O roteador retorna um JSON com `tool` e `arguments`. Uma ferramenta desconhecida
 | Ferramenta | Argumentos | Uso |
 | --- | --- | --- |
 | `consultar_pedidos` | `data_inicio`, `data_fim`, `cliente_id` | Pedidos por período ou cliente |
-| `analisar_faturamento` | `periodo` | Soma e quantidade de pedidos válidos |
-| `verificar_estoque` | `produto_id` | Quantidade atual |
+| `analisar_faturamento` | `periodo` | Valores de pedidos entregues (não recebimentos) |
+| `verificar_estoque` | `produto_id` | Informa que não há saldo de estoque no schema |
 | `buscar_cliente` | `nome`, `cliente_id` | Dados de cliente |
 | `prever_demanda` | `produto_id`, `dias` | Média simples de 30 dias |
 | `consultar_orcamentos` | `status`, `data_inicio` | Orçamentos por filtro |
+| `consultar_compras` | `insumo_id`, `data_inicio`, `data_fim` | Compras registradas |
+| `analisar_compras` | `periodo` | Totais comprados por insumo |
 | `listar_entidades` | Sem argumentos | Lista tabelas e colunas do schema |
 | `consultar_dados` | `entidade`, `filtros`, `limite` | Consulta dados reais |
 
@@ -51,16 +53,23 @@ O roteador retorna um JSON com `tool` e `arguments`. Uma ferramenta desconhecida
 
 ## Contrato do banco
 
-As ferramentas assumem tabelas e colunas mínimas:
+O contrato foi alinhado ao schema EF Core do ConfeitarIA:
+`insumos`, `registros_compra`, `componentes`, `receitas_completas`,
+`itens_receita`, `produtos`, `produto_componentes`, `itens_extras_produto`,
+`precificacoes`, `historico_precificacao_produtos`, `clientes_orcamento`,
+`orcamentos`, `itens_orcamento` e `pedidos`.
 
-- `pedidos`: `id`, `cliente_id`, `status`, `data_pedido`, `valor_total`.
-- `estoque`: `produto_id`, `quantidade`, `unidade`, `atualizado_em`.
-- `clientes`: `id`, `nome`, `telefone`, `email`, `ativo`.
-- `itens_pedido`: `produto_id`, `data_pedido`, `quantidade`.
-- `orcamentos`: `id`, `cliente_id`, `status`, `data_orcamento`, `valor_total`.
+Entidades de orçamento/pedido usam colunas PostgreSQL quoted PascalCase (por
+exemplo, `"DataCriacao"` e `"StatusProducao"`); insumos e compras usam
+snake_case. Consultas administrativas fixas respeitam essa diferença.
+Descoberta e consulta genérica são limitadas à lista explícita de negócio;
+tabelas Identity e dados de tokens/hash ficam excluídos.
 
-Antes de integrar ao banco real, valide nomes, tipos e índices. Se o schema
-principal divergir, adapte somente `src/tools.py` e documente a decisão.
+Não há tabela de saldo/movimentação de estoque nem tabela de recebimentos.
+Compras não equivalem a saldo e valores de pedidos entregues não comprovam
+recebimento. A previsão de demanda é uma estimativa baseada em itens de
+orçamentos aprovados. Os testes unitários cobrem mapeamentos e filtros, mas a
+validação final contra PostgreSQL real continua pendente.
 
 `consultar_dados` descobre tabelas no `DATABASE_SCHEMA`, encontra a entidade
 por nome ou alias e usa parâmetros para filtros. Identificadores são validados
@@ -78,7 +87,8 @@ quando a pergunta pertence ao contexto administrativo.
 ## Segurança e operação
 
 - `.env` nunca deve ser versionado.
-- O banco recebe somente consultas `SELECT` ou `WITH`.
+- O banco recebe somente consultas `SELECT` ou `WITH`, dentro de transação
+  `READ ONLY`; prefira também uma credencial PostgreSQL apenas com `SELECT`.
 - Valores são enviados por parâmetros psycopg2.
 - O endpoint não retorna credenciais ou prompts internos.
 - O cliente Gemini é carregado sob demanda.
@@ -89,7 +99,7 @@ quando a pergunta pertence ao contexto administrativo.
 ## Evoluções futuras
 
 - Persistência de sessão e histórico por `session_id`.
-- Autenticação da API e limites de taxa.
+- Rotação periódica da chave de serviço e limites de taxa.
 - Observabilidade com tracing e métricas.
 - Validação do schema PostgreSQL na inicialização.
 - Testes de integração com PostgreSQL e Chroma.

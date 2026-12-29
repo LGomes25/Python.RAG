@@ -50,14 +50,19 @@ class MetadataDatabase:
         if "information_schema.columns" in query:
             return [
                 {
-                    "table_name": "receitas",
-                    "column_name": "id",
+                    "table_name": "receitas_completas",
+                    "column_name": "Id",
                     "data_type": "integer",
                 },
                 {
-                    "table_name": "receitas",
-                    "column_name": "nome",
+                    "table_name": "receitas_completas",
+                    "column_name": "Nome",
                     "data_type": "text",
+                },
+                {
+                    "table_name": "AspNetUsers",
+                    "column_name": "PasswordHash",
+                    "data_type": "integer",
                 },
             ]
         return [{"id": 1, "nome": "Bolo de coco"}]
@@ -72,10 +77,21 @@ def test_consultar_dados_encontra_tabela_e_parametriza_filtro() -> None:
         {"entidade": "receitas", "filtros": {"nome": "coco"}, "limite": 10},
     )
 
-    assert result["tabela"] == "receitas"
+    assert result["tabela"] == "receitas_completas"
     assert result["dados"][0]["nome"] == "Bolo de coco"
     assert database.calls[1][1] == ["%coco%", 10]
-    assert 'FROM "public"."receitas"' in database.calls[1][0]
+    assert 'FROM "public"."receitas_completas"' in database.calls[1][0]
+    assert "PasswordHash" not in repr(result)
+
+
+def test_listar_entidades_exclui_tabelas_de_autenticacao() -> None:
+    database = MetadataDatabase()
+    registry = ToolRegistry(database)  # type: ignore[arg-type]
+
+    entities = registry.listar_entidades()
+
+    assert [entity["tabela"] for entity in entities] == ["receitas_completas"]
+    assert "AspNetUsers" not in database.calls[0][1][1]
 
 
 def test_consultar_dados_rejeita_coluna_desconhecida() -> None:
@@ -91,4 +107,13 @@ def test_consultar_dados_rejeita_coluna_desconhecida() -> None:
         assert "não existe" in str(exc)
     else:
         raise AssertionError("Era esperado ToolError")
+
+
+def test_estoque_informa_que_nao_existe_saldo_no_schema() -> None:
+    registry = ToolRegistry(FakeDatabase())  # type: ignore[arg-type]
+
+    result = registry.verificar_estoque(7)
+
+    assert result["status"] == "indisponivel"
+    assert "não representam o saldo atual" in result["motivo"]
 

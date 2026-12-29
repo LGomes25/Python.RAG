@@ -1,7 +1,8 @@
 """API FastAPI do microserviço Reche-IA."""
 
 from functools import lru_cache
-from fastapi import FastAPI, HTTPException
+import hmac
+from fastapi import FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -42,7 +43,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {"status": "ok", "model": settings.gemini_model_id}
 
     @app.post("/chat", response_model=ChatResponse)
-    def chat(request: ChatRequest) -> ChatResponse:
+    def chat(
+        request: ChatRequest,
+        x_agent_key: str | None = Header(default=None, alias="X-Agent-Key"),
+    ) -> ChatResponse:
+        if not settings.agent_api_key:
+            raise HTTPException(
+                status_code=503,
+                detail="AGENT_API_KEY não configurada.",
+            )
+        if x_agent_key is None or not hmac.compare_digest(
+            x_agent_key, settings.agent_api_key
+        ):
+            raise HTTPException(status_code=401, detail="Credencial do agente inválida.")
         try:
             result = get_agent(settings).invoke(request.message)
         except (RuntimeError, ValueError) as exc:

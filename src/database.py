@@ -35,9 +35,12 @@ class PostgresDatabase:
         connection = self.connect()
         try:
             with connection.cursor() as cursor:
+                cursor.execute("SET TRANSACTION READ ONLY")
                 cursor.execute(query, parameters)
                 columns = [column.name for column in cursor.description]
-                return [dict(zip(columns, row)) for row in cursor.fetchall()]
+                rows = [dict(zip(columns, row)) for row in cursor.fetchall()]
+            connection.rollback()
+            return rows
         except Exception as exc:
             connection.rollback()
             raise DatabaseError(f"Falha ao executar consulta: {exc}") from exc
