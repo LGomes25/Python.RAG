@@ -80,6 +80,7 @@ def get_agent(settings: Settings) -> RecheIAAgent:
         model_id=settings.gemini_model_id,
         max_output_tokens=settings.gemini_max_output_tokens,
         temperature=settings.gemini_temperature,
+        http_timeout_ms=settings.gemini_http_timeout_ms,
     )
     rag = RAGStore(
         settings.chroma_persist_dir,

@@ -24,6 +24,7 @@ def test_from_env_carrega_gemini(tmp_path, monkeypatch) -> None:
     monkeypatch.delenv("GEMINI_KEY", raising=False)
     monkeypatch.delenv("GEMINI_MODEL_ID", raising=False)
     monkeypatch.delenv("GEMINI_MAX_OUTPUT_TOKENS", raising=False)
+    monkeypatch.delenv("GEMINI_HTTP_TIMEOUT_MS", raising=False)
     (tmp_path / ".env").write_text(
         "GEMINI_KEY=chave_teste\n"
         "GEMINI_MODEL_ID=gemini-test\n"
@@ -36,3 +37,4 @@ def test_from_env_carrega_gemini(tmp_path, monkeypatch) -> None:
     assert settings.gemini_key == "chave_teste"
     assert settings.gemini_model_id == "gemini-test"
     assert settings.gemini_max_output_tokens == 128
+    assert settings.gemini_http_timeout_ms == 30_000

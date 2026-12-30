@@ -72,6 +72,7 @@ Variáveis principais:
 - `GEMINI_KEY`: chave da API Gemini.
 - `GEMINI_MODEL_ID`: modelo Gemini; padrão `gemini-3.1-flash-lite`.
 - `GEMINI_MAX_OUTPUT_TOKENS`: limite de tokens; padrão `256`.
+- `GEMINI_HTTP_TIMEOUT_MS`: limite por requisição HTTP ao Gemini; padrão `30000`.
 - `GEMINI_TEMPERATURE`: temperatura do modelo; padrão `0.2`.
 - `HUGGINGFACEHUB_API_TOKEN`: token usado pelos embeddings do RAG.
 - `DATABASE_URL`: URL PostgreSQL.

@@ -117,15 +117,46 @@ class ToolRegistry:
                    o."DataEntrega" AS data_entrega,
                    o."HoraEntrega" AS hora_entrega,
                    o."ValorVista" AS valor_vista,
-                   o."ValorCartao" AS valor_cartao
+                   o."ValorCartao" AS valor_cartao,
+                   COALESCE(
+                       json_agg(
+                           json_build_object(
+                               'item_id', i."Id",
+                               'tipo_referencia', i."TipoReferencia",
+                               'produto_id', i."ProdutoId",
+                               'produto_nome', pr.nome_publico,
+                               'receita_id', i."ReceitaId",
+                               'receita_nome', r.nome,
+                               'componente_id', i."ComponenteId",
+                               'componente_nome', c.nome,
+                               'insumo_id', i."InsumoId",
+                               'insumo_nome', ins.nome,
+                               'descricao', i."Descricao",
+                               'quantidade', i."Quantidade"
+                           )
+                           ORDER BY i."Id"
+                       ) FILTER (WHERE i."Id" IS NOT NULL),
+                       '[]'::json
+                   ) AS itens
             FROM public.pedidos p
             JOIN public.orcamentos o ON o."Id" = p."OrcamentoId"
+            LEFT JOIN public.itens_orcamento i
+                ON i."OrcamentoId" = o."Id" AND i."Excluido" = false
+            LEFT JOIN public.produtos pr ON pr.id = i."ProdutoId"
+            LEFT JOIN public.receitas_completas r ON r.id = i."ReceitaId"
+            LEFT JOIN public.componentes c ON c.id = i."ComponenteId"
+            LEFT JOIN public.insumos ins ON ins.id = i."InsumoId"
             WHERE p."Excluido" = false
               AND o."Excluido" = false
               AND (%s::date IS NULL OR p."DataCriacao"::date >= %s::date)
               AND (%s::date IS NULL OR p."DataCriacao"::date <= %s::date)
               AND (%s::integer IS NULL OR o."ClienteId" = %s::integer)
-            ORDER BY p."DataCriacao" DESC
+            GROUP BY p."Id", p."OrcamentoId", p."StatusProducao",
+                     p."ObservacoesProducao", p."DataCriacao", o."ClienteId",
+                     o."Status", o."DataEntrega", o."HoraEntrega",
+                     o."ValorVista", o."ValorCartao"
+            ORDER BY o."DataEntrega" NULLS LAST, o."HoraEntrega" NULLS LAST,
+                     p."DataCriacao" DESC
         """
         parameters: Sequence[Any] = (
             data_inicio,
@@ -179,7 +210,7 @@ class ToolRegistry:
             FROM public.clientes_orcamento c
             LEFT JOIN public."AspNetUsers" u ON u."Id" = c."CustomerId"
             WHERE (%s::integer IS NULL OR c."Id" = %s::integer)
-              AND (%s::text IS NULL OR u."NomeApelido" ILIKE '%' || %s::text || '%')
+              AND (%s::text IS NULL OR u."NomeApelido" ILIKE '%%' || %s::text || '%%')
             ORDER BY u."NomeApelido"
         """
         parameters = (cliente_id, cliente_id, nome, nome)

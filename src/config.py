@@ -12,6 +12,7 @@ class Settings:
     gemini_model_id: str = "gemini-3.1-flash-lite"
     gemini_key: str | None = None
     gemini_max_output_tokens: int = 256
+    gemini_http_timeout_ms: int = 30_000
     gemini_temperature: float = 0.2
     embedding_model_id: str = "sentence-transformers/all-MiniLM-L6-v2"
     database_url: str | None = None
@@ -45,6 +46,9 @@ class Settings:
             gemini_key=os.getenv("GEMINI_KEY"),
             gemini_max_output_tokens=int(
                 os.getenv("GEMINI_MAX_OUTPUT_TOKENS", "256")
+            ),
+            gemini_http_timeout_ms=int(
+                os.getenv("GEMINI_HTTP_TIMEOUT_MS", "30000")
             ),
             gemini_temperature=float(
                 os.getenv("GEMINI_TEMPERATURE", "0.2")

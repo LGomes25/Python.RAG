@@ -30,6 +30,33 @@ def test_consultar_pedidos_usa_parametros() -> None:
     )
 
 
+def test_consultar_pedidos_inclui_prazo_e_itens_detalhados() -> None:
+    database = FakeDatabase()
+    registry = ToolRegistry(database)  # type: ignore[arg-type]
+
+    registry.consultar_pedidos()
+
+    query = " ".join(database.calls[0][0].split())
+    assert 'o."DataEntrega" AS data_entrega' in query
+    assert 'o."HoraEntrega" AS hora_entrega' in query
+    assert 'LEFT JOIN "public".itens_orcamento i' in query
+    assert 'LEFT JOIN "public".produtos pr' in query
+    assert "'produto_nome', pr.nome_publico" in query
+    assert "'quantidade', i.\"Quantidade\"" in query
+    assert "json_agg" in query
+
+
+def test_buscar_cliente_escapa_wildcards_do_psycopg() -> None:
+    database = FakeDatabase()
+    registry = ToolRegistry(database)  # type: ignore[arg-type]
+
+    registry.buscar_cliente(nome="Ana")
+
+    query, parameters = database.calls[0]
+    assert "ILIKE '%%' || %s::text || '%%'" in query
+    assert parameters == (None, None, "Ana", "Ana")
+
+
 def test_ferramenta_desconhecida_retorna_erro() -> None:
     registry = ToolRegistry(FakeDatabase())  # type: ignore[arg-type]
 

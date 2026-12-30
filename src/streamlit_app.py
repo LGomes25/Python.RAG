@@ -33,10 +33,30 @@ if prompt:
             f"{API_URL.rstrip('/')}/chat",
             json={"message": prompt},
             headers={"X-Agent-Key": AGENT_API_KEY} if AGENT_API_KEY else {},
-            timeout=120,
+            timeout=(5, 180),
         )
         response.raise_for_status()
         answer = response.json()["response"]
+    except requests.ConnectTimeout:
+        answer = "Não foi possível conectar à API do agente dentro do prazo."
+    except requests.ReadTimeout:
+        answer = (
+            "O agente não respondeu em 180 segundos. Verifique a disponibilidade "
+            "do Gemini e tente novamente."
+        )
+    except requests.HTTPError as exc:
+        status = exc.response.status_code if exc.response is not None else "desconhecido"
+        detail = None
+        if exc.response is not None:
+            try:
+                body = exc.response.json()
+            except ValueError:
+                body = {}
+            if isinstance(body, dict) and isinstance(body.get("detail"), str):
+                detail = body["detail"]
+        answer = f"Agente respondeu com HTTP {status}: {detail or 'sem detalhe.'}"
+    except requests.Timeout:
+        answer = "A comunicação com o agente excedeu o tempo limite."
     except requests.RequestException as exc:
         answer = f"Não foi possível acessar o agente: {exc}"
 

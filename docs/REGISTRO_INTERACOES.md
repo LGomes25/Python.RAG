@@ -3,6 +3,119 @@
 Cada interação que altera o projeto deve adicionar uma entrada, na ordem mais
 recente primeiro. Não registrar tokens, senhas ou dados pessoais.
 
+## 2026-12-30T12:32:27-03:00
+
+- **Objetivo:** reiniciar a API local para carregar as alterações recentes das
+  consultas e prompts do agente.
+- **Arquivos alterados:** este registro.
+- **Decisões:** o worker anterior havia iniciado às 11:54, antes das mudanças
+  em `src/tools.py` e `src/prompts.py`. Ele foi encerrado e a API foi iniciada
+  novamente com o Python do `.venv` e `uvicorn --reload`, na porta 8000.
+- **Validações:** API reiniciada; `GET /health` respondeu HTTP 200 com o modelo
+  configurado. O novo processo está monitorando os arquivos do projeto.
+- **Pendências/riscos:** não foi feita chamada `/chat` para evitar uma chamada
+  faturável ao Gemini; a próxima consulta do usuário confirma a resposta de
+  ponta a ponta.
+
+## 2026-12-30T12:23:01-03:00
+
+- **Objetivo:** corrigir a agenda de produção para retornar os itens e prazos
+  dos pedidos e assegurar que o agente use os dados disponíveis.
+- **Arquivos alterados:** `src/tools.py`, `src/prompts.py`,
+  `tests/test_tools.py`, `ARQUITETURA.md`, `INTEGRACAO.md` e este registro.
+- **Decisões:** `consultar_pedidos` consolida pedido, orçamento, data/hora de
+  entrega e itens com suas quantidades e referências a produtos, receitas,
+  componentes e insumos. O roteador e o prompt de resposta foram orientados a
+  usar esses dados, sem solicitar permissão que não falta. A allowlist segue
+  somente leitura e exclui autenticação, tokens, códigos de verificação e
+  endereços; não foi necessário alterar o app nem conceder acesso irrestrito.
+- **Validações:** consulta real ao PostgreSQL local confirmou 4 pedidos, 6
+  itens e datas de entrega nos 4 pedidos; `pytest -q` (21 testes),
+  `compileall -q src tests` e `git diff --check` passaram.
+- **Pendências/riscos:** nenhum para gerar a agenda com os dados atualmente
+  registrados; o resultado depende de os itens e prazos estarem preenchidos no
+  banco.
+
+## 2026-12-30T11:51:26-03:00
+
+- **Objetivo:** identificar e corrigir o timeout de 120 segundos entre o
+  Streamlit e o endpoint `/chat`.
+- **Arquivos alterados:** `src/config.py`, `src/llm.py`, `src/main.py`,
+  `src/streamlit_app.py`, `tests/test_config.py`, `tests/test_llm.py`,
+  `tests/test_streamlit_app.py`, `.env.example`, `README.md`,
+  `ARQUITETURA.md`, `INTEGRACAO.md` e este registro.
+- **Decisões:** duas chamadas sintéticas ao `/chat` retornaram `503 UNAVAILABLE`
+  do Gemini, com mensagem de alta demanda; o RAG local levou 10,9 segundos. O
+  SDK tinha até cinco tentativas padrão. Configurados timeout HTTP de 30
+  segundos e no máximo duas tentativas por chamada; o Streamlit agora aguarda
+  até 180 segundos e apresenta o detalhe HTTP do agente. Timeouts do SDK agora
+  viram erro 503 explícito. O modelo foi mantido, sem fallback que pudesse
+  alterar custo ou comportamento.
+- **Validações:** 20 testes passaram; `compileall` e `git diff --check`
+  passaram; o worker Uvicorn foi recarregado, `/health` do agente e a página
+  Streamlit responderam HTTP 200. Nenhuma chamada Gemini foi feita após as
+  alterações.
+- **Pendências/riscos:** o Gemini pode continuar retornando 503 enquanto a
+  capacidade do provedor estiver alta; nesse caso a interface mostrará o erro
+  explícito, sem aguardar o retry prolongado padrão.
+
+## 2026-12-30T11:33:09-03:00
+
+- **Objetivo:** atualizar a configuração local do Reche-IA para autenticar no
+  PostgreSQL usado pelo ConfeitarIA.
+- **Arquivos alterados:** `.env` local (somente `DATABASE_URL`) e este registro.
+- **Decisões:** a URL foi montada a partir de
+  `ConnectionStrings:DefaultConnection` do backend, com credenciais codificadas
+  para URI e sem exibir ou registrar os valores.
+- **Validações:** conexão PostgreSQL em transação `READ ONLY` confirmada para
+  `confeitaria_dev`, schema `public`; `Settings.from_env`, descoberta de 14
+  tabelas e consulta de cliente também passaram.
+- **Pendências/riscos:** a porta 8000 aceita TCP, mas `/health` expirou na
+  verificação; reiniciar/recuperar a API para carregar a configuração atualizada
+  e confirmar o endpoint.
+
+## 2026-12-30T11:26:33-03:00
+
+- **Objetivo:** conectar e validar o Reche-IA com o PostgreSQL local usado pelo
+  ConfeitarIA, sem alterar o projeto do app nem expor credenciais.
+- **Arquivos alterados:** `src/tools.py`, `tests/test_tools.py`,
+  `.env.example`, `INTEGRACAO.md` e este registro.
+- **Decisões:** confirmado que app e agente apontam para
+  `localhost:5432/confeitaria_dev`, schema `public`; as credenciais atuais do
+  `.env` do agente divergem da senha do backend e, por regra, o `.env` não foi
+  alterado. Corrigido o escaping de `%` na consulta de clientes, que fazia o
+  psycopg2 rejeitar a parametrização.
+- **Validações:** acesso de leitura usando a connection string do backend
+  confirmado; 14 tabelas de negócio descobertas e as oito ferramentas
+  administrativas verificadas contra o banco após a correção; 17 testes,
+  `compileall` e `git diff --check` passaram.
+- **Pendências/riscos:** atualizar manualmente `DATABASE_URL` no `.env` local
+  do agente com credenciais iguais às do app (ou um usuário PostgreSQL
+  somente-leitura) e reiniciar a API; validar novamente as consultas após essa
+  atualização. Nenhum arquivo do ConfeitarIA foi modificado.
+
+## 2026-12-30T11:10:42-03:00
+
+- **Objetivo:** ler o projeto e criar o ambiente virtual local `.venv` com as
+  dependências instaladas, sem alterar código-fonte nem `.env`.
+- **Arquivos alterados:** apenas este registro (`docs/REGISTRO_INTERACOES.md`)
+  e a criação do diretório local `.venv` (ignorado pelo Git).
+- **Decisões:** como Python 3.11 não estava instalado nesta máquina (apenas
+  3.12.10, 3.14.2 e 3.14.3), o `.venv` foi criado com Python 3.12.10 por
+  atender ao requisito Python 3.11+ e oferecer melhor compatibilidade de wheels
+  com `torch`, `chromadb` e `sentence-transformers`. Nenhum código ou `.env`
+  foi modificado.
+- **Validações:** `pip` atualizado para `26.3.1`; `pip install -r requirements.txt`
+  concluído sem erros; `pip check` sem dependências quebradas; `compileall -q src tests`
+  e `pytest -q` (16 testes) passaram; imports principais (`fastapi`, `uvicorn`,
+  `langgraph`, `google.genai`, `chromadb`, `sentence_transformers`, `psycopg2`,
+  `streamlit`, `dotenv`) validados com sucesso.
+- **Pendências/riscos:** `docker` e `psql` não foram encontrados no `PATH` (e a
+  verificação de serviços PostgreSQL locais exige privilégios adicionais). Não
+  foram testadas conexões reais com Gemini, Hugging Face ou PostgreSQL. No `.env`
+  local (não lido/exibido), `DATABASE_SCHEMA` não está definido (usa padrão
+  `public`) e `GEMINI_NAME` existe mas não é lido por `src/config.py`.
+
 ## 2026-12-29T14:29:58-03:00
 
 - **Objetivo:** alinhar as consultas do Reche-IA ao schema real do ConfeitarIA,

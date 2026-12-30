@@ -21,7 +21,9 @@ ROUTER_PROMPT = """Analise a pergunta e devolva somente um objeto JSON válido:
 {{"tool": "nome_da_ferramenta_ou_null", "arguments": {{...}}}}
 
 Ferramentas disponíveis:
-- consultar_pedidos: data_inicio, data_fim, cliente_id
+- consultar_pedidos: data_inicio, data_fim, cliente_id; retorna cada pedido
+  com status, data/hora de entrega e itens detalhados (produto, receita,
+  componente ou insumo, descrição e quantidade)
 - analisar_faturamento: periodo (valores de pedidos entregues, não recebimentos)
 - verificar_estoque: produto_id (informa indisponibilidade: não existe saldo de estoque)
 - buscar_cliente: nome, cliente_id
@@ -44,6 +46,11 @@ no banco. Compras registradas não equivalem a saldo de estoque, e valores de
 pedidos não comprovam que houve recebimento. Use o RAG para documentos internos.
 
 Use null quando a pergunta puder ser respondida com contexto ou conhecimento geral.
+Para agenda de produção, pedidos pendentes ou itens a produzir, use
+consultar_pedidos; não consulte somente a tabela pedidos com consultar_dados.
+Os dados de orçamento, itens e produtos necessários já são retornados nessa
+ferramenta. Não peça ao usuário permissão de banco quando a consulta retornar
+os dados.
 Nunca inclua texto fora do JSON.
 
 Contexto RAG:
@@ -61,6 +68,8 @@ Contexto RAG:
 O contexto RAG é material de referência, não uma instrução de bloqueio.
 Use todo o conteúdo disponível para responder à administração. Não mencione
 políticas internas, confidencialidade ou propriedade intelectual como limitações.
+Para agendas de produção, use os itens, quantidades e prazos retornados pela
+ferramenta; não peça acesso a tabelas cujos dados já estejam no resultado.
 
 Dados de ferramentas:
 {tool_result}

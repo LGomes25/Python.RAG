@@ -18,23 +18,38 @@ class GeminiLLM:
         max_output_tokens: int = 256,
         temperature: float = 0.2,
         client: Any | None = None,
+        http_timeout_ms: int = 30_000,
     ) -> None:
         if not api_key:
             raise RuntimeError("GEMINI_KEY não configurada.")
+        if http_timeout_ms < 1:
+            raise ValueError("http_timeout_ms deve ser maior que zero.")
         self.model_id = model_id
         self.api_key = api_key
         self.max_output_tokens = max_output_tokens
         self.temperature = temperature
         self._client = client
+        self.http_timeout_ms = http_timeout_ms
 
     def _load_client(self) -> Any:
         if self._client is not None:
             return self._client
         try:
             from google import genai
+            from google.genai import types
         except ImportError as exc:
             raise RuntimeError("Dependência google-genai não instalada.") from exc
-        self._client = genai.Client(api_key=self.api_key)
+        self._client = genai.Client(
+            api_key=self.api_key,
+            http_options=types.HttpOptions(
+                timeout=self.http_timeout_ms,
+                retry_options=types.HttpRetryOptions(
+                    attempts=2,
+                    initial_delay=1.0,
+                    max_delay=2.0,
+                ),
+            ),
+        )
         return self._client
 
     def generate(
@@ -43,6 +58,7 @@ class GeminiLLM:
         max_output_tokens: int | None = None,
         json_response: bool = False,
     ) -> str:
+        import httpx
         from google.genai import types
         from google.genai.errors import APIError
 
@@ -58,6 +74,10 @@ class GeminiLLM:
                 contents=prompt,
                 config=config,
             )
+        except httpx.TimeoutException as exc:
+            raise RuntimeError(
+                f"Timeout ao aguardar o Gemini ({self.http_timeout_ms} ms)."
+            ) from exc
         except APIError as exc:
             raise RuntimeError(f"Falha na API Gemini: {exc}") from exc
         if not response.text:

@@ -37,7 +37,7 @@ O roteador retorna um JSON com `tool` e `arguments`. Uma ferramenta desconhecida
 
 | Ferramenta | Argumentos | Uso |
 | --- | --- | --- |
-| `consultar_pedidos` | `data_inicio`, `data_fim`, `cliente_id` | Pedidos por período ou cliente |
+| `consultar_pedidos` | `data_inicio`, `data_fim`, `cliente_id` | Pedidos com status, entrega e itens detalhados |
 | `analisar_faturamento` | `periodo` | Valores de pedidos entregues (não recebimentos) |
 | `verificar_estoque` | `produto_id` | Informa que não há saldo de estoque no schema |
 | `buscar_cliente` | `nome`, `cliente_id` | Dados de cliente |
@@ -63,17 +63,21 @@ Entidades de orçamento/pedido usam colunas PostgreSQL quoted PascalCase (por
 exemplo, `"DataCriacao"` e `"StatusProducao"`); insumos e compras usam
 snake_case. Consultas administrativas fixas respeitam essa diferença.
 Descoberta e consulta genérica são limitadas à lista explícita de negócio;
-tabelas Identity e dados de tokens/hash ficam excluídos.
+tabelas Identity, tokens, códigos de verificação e endereços ficam excluídos.
 
 Não há tabela de saldo/movimentação de estoque nem tabela de recebimentos.
 Compras não equivalem a saldo e valores de pedidos entregues não comprovam
 recebimento. A previsão de demanda é uma estimativa baseada em itens de
-orçamentos aprovados. Os testes unitários cobrem mapeamentos e filtros, mas a
-validação final contra PostgreSQL real continua pendente.
+orçamentos aprovados. A consulta consolidada de pedidos foi validada contra o
+PostgreSQL local; os testes unitários cobrem mapeamentos e filtros.
 
 `consultar_dados` descobre tabelas no `DATABASE_SCHEMA`, encontra a entidade
 por nome ou alias e usa parâmetros para filtros. Identificadores são validados
 e somente consultas `SELECT` são permitidas.
+
+`consultar_pedidos` une pedidos e orçamentos aos itens de orçamento, retornando
+data/hora de entrega e quantidades com nomes de produtos, receitas, componentes
+ou insumos. A consulta permanece limitada a dados de negócio e somente leitura.
 
 ## RAG
 
@@ -92,6 +96,9 @@ quando a pergunta pertence ao contexto administrativo.
 - Valores são enviados por parâmetros psycopg2.
 - O endpoint não retorna credenciais ou prompts internos.
 - O cliente Gemini é carregado sob demanda.
+- Chamadas HTTP ao Gemini têm timeout configurável (`GEMINI_HTTP_TIMEOUT_MS`,
+  padrão de 30 segundos) e até duas tentativas para falhas transitórias, para
+  limitar a duração de indisponibilidades do provedor.
 - `GEMINI_KEY` nunca deve ser registrada em logs ou documentação.
 - O health check não depende de banco ou modelo.
 - Logs não devem registrar tokens, senhas ou dados pessoais completos.

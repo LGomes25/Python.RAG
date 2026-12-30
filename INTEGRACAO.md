@@ -80,6 +80,7 @@ Preencha o `.env`:
 GEMINI_KEY=sua_chave
 GEMINI_MODEL_ID=gemini-3.1-flash-lite
 GEMINI_MAX_OUTPUT_TOKENS=256
+GEMINI_HTTP_TIMEOUT_MS=30000
 GEMINI_TEMPERATURE=0.2
 
 DATABASE_URL=postgresql://usuario:senha@localhost:5432/confeitaria_dev
@@ -98,6 +99,22 @@ Gere uma chave com `python -c "import secrets; print(secrets.token_urlsafe(32))"
 e armazene-a no `.env` local e nos segredos do backend C#. Configure a mesma
 `AGENT_API_KEY` nos dois serviços; ela não deve ser enviada pelo frontend.
 Como o navegador chama o backend C#, mantenha `CORS_ORIGINS` vazio.
+
+O cliente Gemini limita cada chamada HTTP a 30 segundos e faz no máximo duas
+tentativas quando recebe erros transitórios como `503`. A interface Streamlit
+aguarda até 180 segundos pelo fluxo completo (RAG, roteamento e resposta); se o
+provedor continuar indisponível, a API retorna o detalhe do erro em vez de
+aguardar as cinco tentativas padrão do SDK.
+
+Para a conexão local do banco, `DATABASE_URL` deve usar as mesmas credenciais
+PostgreSQL da `ConnectionStrings:DefaultConnection` do backend
+`ConfeitarIA.API`, ou uma conta dedicada com permissão somente de leitura. O
+URI deve apontar para `localhost:5432/confeitaria_dev`; `DATABASE_SCHEMA` deve
+ser `public`. Converta a connection string C# (`Host=...;Database=...`) para o
+formato URI mostrado abaixo e aplique percent-encoding ao usuário/senha se
+contiverem caracteres reservados. Depois de alterar o `.env` local, reinicie o
+processo do agente para recarregar a configuração. Não compartilhe nem registre
+o valor da URL ou a senha.
 
 Inicie:
 
@@ -259,11 +276,14 @@ Não conecte o navegador diretamente ao agente: isso exporia a chave
 `X-Agent-Key`. Mantenha CORS do agente vazio e use o backend C# como
 intermediário.
 
-## Conectar o banco Neon
+## Conectar o PostgreSQL local ou Neon
 
 O agente usa `DATABASE_URL` para consultas somente leitura no schema `public`.
-A configuração local foi alinhada ao database `confeitaria_dev` indicado pelo
-backend C#. Não houve conexão ou consulta ao PostgreSQL.
+No ambiente local, o backend ConfeitarIA e o agente apontam para
+`localhost:5432/confeitaria_dev`. As credenciais precisam corresponder às do
+backend (ou usar uma conta de banco separada com privilégio apenas `SELECT`);
+ter o mesmo host e database não basta para autenticar. O agente abre cada
+consulta em transação PostgreSQL `READ ONLY`.
 
 Entidades de negócio mapeadas no EF Core e consultáveis:
 
@@ -291,6 +311,11 @@ financeiro. A previsão usa itens de orçamentos aprovados e é uma estimativa.
 de tabelas de negócio, com filtros parametrizados e limite de 200 linhas. Cada
 consulta também inicia em transação PostgreSQL `READ ONLY`. Recomenda-se usar
 uma credencial de banco que tenha apenas privilégio `SELECT`.
+
+Para agenda de produção, `consultar_pedidos` consolida pedido, status,
+data/hora de entrega e itens do orçamento, incluindo descrição, quantidade e
+nomes de produtos, receitas, componentes e insumos relacionados. O agente deve
+usar essa consulta consolidada em vez de consultar apenas a tabela `pedidos`.
 
 ## Conectar documentos ao RAG
 
